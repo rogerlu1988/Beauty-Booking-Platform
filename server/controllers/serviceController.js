@@ -3,11 +3,114 @@ const Service = require('../models/Service');
 const ErrorResponse = require('../utils/errorResponse');
 const asyncHandler = require('../middleware/async');
 
-// @desc    Get all services
+// @desc    Get all services with search and filtering
 // @route   GET /api/services
 // @access  Public
 exports.getServices = asyncHandler(async (req, res, next) => {
-  res.status(200).json(res.advancedResults);
+  const {
+    category,
+    minPrice,
+    maxPrice,
+    minDuration,
+    maxDuration,
+    location,
+    radius = 25,
+    sort,
+    page = 1,
+    limit = 10
+  } = req.query;
+
+  // Build query
+  let query = {};
+
+  // Category filter
+  if (category) {
+    query.category = category;
+  }
+
+  // Price range filter
+  if (minPrice || maxPrice) {
+    query.price = {};
+    if (minPrice) query.price.$gte = parseFloat(minPrice);
+    if (maxPrice) query.price.$lte = parseFloat(maxPrice);
+  }
+
+  // Duration filter
+  if (minDuration || maxDuration) {
+    query.duration = {};
+    if (minDuration) query.duration.$gte = parseInt(minDuration);
+    if (maxDuration) query.duration.$lte = parseInt(maxDuration);
+  }
+
+  // Location-based filtering
+  if (location) {
+    const [lat, lng] = location.split(',').map(coord => parseFloat(coord.trim()));
+    
+    // Find providers within radius
+    const providers = await User.find({
+      role: 'service_provider',
+      'location.coordinates': {
+        $geoWithin: {
+          $centerSphere: [[lng, lat], radius / 3963.2] // Convert miles to radians
+        }
+      }
+    });
+
+    query.provider = { $in: providers.map(p => p._id) };
+  }
+
+  // Only active services
+  query.isActive = true;
+
+  // Build sort
+  let sortBy = {};
+  if (sort) {
+    const sortFields = sort.split(',').map(field => {
+      const [key, order] = field.split(':');
+      return { [key]: order === 'desc' ? -1 : 1 };
+    });
+    sortBy = Object.assign({}, ...sortFields);
+  } else {
+    sortBy = { createdAt: -1 };
+  }
+
+  // Pagination
+  const startIndex = (page - 1) * limit;
+  const endIndex = page * limit;
+  const total = await Service.countDocuments(query);
+
+  const services = await Service.find(query)
+    .populate({
+      path: 'provider',
+      select: 'name profileImage rating specialties location'
+    })
+    .sort(sortBy)
+    .limit(limit * 1)
+    .skip(startIndex);
+
+  // Pagination result
+  const pagination = {};
+  if (endIndex < total) {
+    pagination.next = {
+      page: page + 1,
+      limit
+    };
+  }
+
+  if (startIndex > 0) {
+    pagination.prev = {
+      page: page - 1,
+      limit
+    };
+  }
+
+  res.status(200).json({
+    success: true,
+    count: services.length,
+    total,
+    pagination,
+    data: services
+  });
 });
 
 // @desc    Get single service

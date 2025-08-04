@@ -5,37 +5,47 @@ const bcrypt = require('bcryptjs');
 const UserSchema = new mongoose.Schema({
   name: {
     type: String,
-    required: true
+    required: true,
+    trim: true
   },
   email: {
     type: String,
     required: true,
-    unique: true
+    unique: true,
+    lowercase: true,
+    trim: true
   },
   password: {
     type: String,
-    required: true
+    required: true,
+    minlength: 6
   },
   role: {
     type: String,
-    enum: ['customer', 'professional'],
-    default: 'customer'
+    enum: ['client', 'service_provider', 'admin'],
+    default: 'client'
   },
   phone: {
-    type: String
-  },
-  address: {
-    street: String,
-    city: String,
-    state: String,
-    zipCode: String
+    type: String,
+    trim: true
   },
   profileImage: {
     type: String,
     default: ''
   },
   bio: {
-    type: String
+    type: String,
+    maxlength: 500
+  },
+  location: {
+    address: String,
+    city: String,
+    state: String,
+    zipCode: String,
+    coordinates: {
+      lat: Number,
+      lng: Number
+    }
   },
   services: [{
     type: mongoose.Schema.Types.ObjectId,
@@ -47,8 +57,34 @@ const UserSchema = new mongoose.Schema({
       enum: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
     },
     startTime: String,
-    endTime: String
+    endTime: String,
+    isAvailable: {
+      type: Boolean,
+      default: true
+    }
   }],
+  rating: {
+    average: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 5
+    },
+    count: {
+      type: Number,
+      default: 0
+    }
+  },
+  specialties: [String],
+  yearsOfExperience: {
+    type: Number,
+    min: 0
+  },
+  isVerified: {
+    type: Boolean,
+    default: false
+  },
+  stripeAccountId: String,
   date: {
     type: Date,
     default: Date.now

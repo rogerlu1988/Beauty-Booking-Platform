@@ -2,12 +2,12 @@
 const mongoose = require('mongoose');
 
 const BookingSchema = new mongoose.Schema({
-  customer: {
+  client: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true
   },
-  professional: {
+  provider: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true
@@ -31,22 +31,71 @@ const BookingSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['pending', 'confirmed', 'completed', 'cancelled'],
+    enum: ['pending', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show'],
     default: 'pending'
   },
   notes: {
-    type: String
+    type: String,
+    maxlength: 500
+  },
+  specialRequests: {
+    type: String,
+    maxlength: 500
   },
   paymentStatus: {
     type: String,
-    enum: ['pending', 'paid', 'refunded'],
+    enum: ['pending', 'paid', 'failed', 'refunded', 'partially_refunded'],
     default: 'pending'
   },
   totalPrice: {
     type: Number,
-    required: true
+    required: true,
+    min: 0
   },
-  date: {
+  stripePaymentIntentId: String,
+  stripeChargeId: String,
+  location: {
+    type: {
+      type: String,
+      enum: ['provider_location', 'client_location'],
+      default: 'provider_location'
+    },
+    address: String,
+    city: String,
+    state: String,
+    zipCode: String,
+    coordinates: {
+      lat: Number,
+      lng: Number
+    }
+  },
+  clientReview: {
+    rating: {
+      type: Number,
+      min: 1,
+      max: 5
+    },
+    comment: String,
+    date: Date
+  },
+  providerNotes: {
+    type: String,
+    maxlength: 500
+  },
+  cancellation: {
+    reason: String,
+    cancelledBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    cancelledAt: Date,
+    refundAmount: Number
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now
+  },
+  updatedAt: {
     type: Date,
     default: Date.now
   }

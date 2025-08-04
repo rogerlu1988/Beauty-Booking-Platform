@@ -4,26 +4,30 @@ const mongoose = require('mongoose');
 const ServiceSchema = new mongoose.Schema({
   name: {
     type: String,
-    required: true
+    required: true,
+    trim: true
   },
   description: {
     type: String,
-    required: true
+    required: true,
+    maxlength: 1000
   },
   price: {
     type: Number,
-    required: true
+    required: true,
+    min: 0
   },
   duration: {
     type: Number, // in minutes
-    required: true
+    required: true,
+    min: 15
   },
   category: {
     type: String,
     required: true,
-    enum: ['Hair', 'Makeup', 'Nails', 'Skin', 'Massage', 'Other']
+    enum: ['Hair Styling', 'Makeup', 'Facials', 'Massage', 'Nails', 'Waxing', 'Eyebrows', 'Skincare', 'Other']
   },
-  professional: {
+  provider: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true
@@ -35,7 +39,33 @@ const ServiceSchema = new mongoose.Schema({
     type: Boolean,
     default: true
   },
-  date: {
+  requirements: [{
+    type: String
+  }],
+  benefits: [{
+    type: String
+  }],
+  preparation: [{
+    type: String
+  }],
+  rating: {
+    average: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 5
+    },
+    count: {
+      type: Number,
+      default: 0
+    }
+  },
+  tags: [String],
+  createdAt: {
+    type: Date,
+    default: Date.now
+  },
+  updatedAt: {
     type: Date,
     default: Date.now
   }

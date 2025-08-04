@@ -8,18 +8,33 @@ const asyncHandler = require('../middleware/async');
 // @route   POST /api/auth/register
 // @access  Public
 exports.register = asyncHandler(async (req, res, next) => {
-  const { name, email, password, role, phone } = req.body;
+  const { name, email, password, role, phone, location, specialties, yearsOfExperience } = req.body;
+
+  // Check if user exists
+  const existingUser = await User.findOne({ email });
+  if (existingUser) {
+    return next(new ErrorResponse('User already exists with this email', 400));
+  }
 
   // Create user
-  const user = await User.create({
+  const userData = {
     name,
     email,
     password,
-    role,
+    role: role || 'client',
     phone
-  });
+  };
 
-  sendTokenResponse(user, 200, res);
+  // Add provider-specific fields
+  if (role === 'service_provider') {
+    userData.location = location;
+    userData.specialties = specialties || [];
+    userData.yearsOfExperience = yearsOfExperience || 0;
+  }
+
+  const user = await User.create(userData);
+
+  sendTokenResponse(user, 201, res);
 });
 
 // @desc    Login user

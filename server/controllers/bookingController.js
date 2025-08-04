@@ -81,35 +81,73 @@ exports.getBookingsByCustomer = asyncHandler(async (req, res, next) => {
   });
 });
 
-// @desc    Create new booking
+// @desc    Create new booking with Stripe payment
 // @route   POST /api/bookings
 // @access  Private
 exports.createBooking = asyncHandler(async (req, res, next) => {
-  // Add customer to req.body
-  req.body.customer = req.user.id;
+  const { service, date, startTime, endTime, location, specialRequests } = req.body;
 
-  const service = await Service.findById(req.body.service);
-
-  if (!service) {
+  // Validate service exists
+  const serviceData = await Service.findById(service).populate('provider');
+  if (!serviceData) {
     return next(new ErrorResponse('Service not found', 404));
   }
 
-  // Set professional from service
-  req.body.professional = service.professional;
-
-  // Set price from service
-  req.body.totalPrice = service.price;
-
-  const booking = await Booking.create(req.body);
-
-  // Emit real-time notification to professional
-  req.app.get('io').to(service.professional.toString()).emit('newBooking', {
-    message: 'You have a new booking request',
-    booking
+  // Check if provider is available at this time
+  const existingBooking = await Booking.findOne({
+    provider: serviceData.provider._id,
+    date: new Date(date),
+    startTime,
+    status: { $in: ['pending', 'confirmed', 'in_progress'] }
   });
+
+  if (existingBooking) {
+    return next(new ErrorResponse('Time slot is not available', 400));
+  }
+
+  // Create Stripe payment intent
+  const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+  const paymentIntent = await stripe.paymentIntents.create({
+    amount: Math.round(serviceData.price * 100), // Convert to cents
+    currency: 'usd',
+    metadata: {
+      serviceId: service,
+      clientId: req.user.id,
+      providerId: serviceData.provider._id.toString()
+    }
+  });
+
+  // Create booking
+  const bookingData = {
+    client: req.user.id,
+    provider: serviceData.provider._id,
+    service,
+    date: new Date(date),
+    startTime,
+    endTime,
+    totalPrice: serviceData.price,
+    specialRequests,
+    stripePaymentIntentId: paymentIntent.id
+  };
+
+  // Add location if provided
+  if (location) {
+    bookingData.location = location;
+  }
+
+  const booking = await Booking.create(bookingData);
+
+  // Populate booking details
+  await booking.populate([
+    { path: 'client', select: 'name email profileImage' },
+    { path: 'provider', select: 'name profileImage rating location' },
+    { path: 'service', select: 'name price duration category' }
+  ]);
 
   res.status(201).json({
     success: true,
+    data: booking,
+    clientSecret: paymentIntent.client_secret
     data: booking
   });
 });
